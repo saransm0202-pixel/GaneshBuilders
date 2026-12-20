@@ -49,7 +49,7 @@
         </ul>
       </nav>
 
-      <nav class="footer__col" aria-label="Services">
+      <!-- <nav class="footer__col" aria-label="Services">
         <h3 class="footer__heading">Services</h3>
         <ul class="footer__list">
           @for (link of serviceLinks; track link.label) {
@@ -58,7 +58,7 @@
             </li>
           }
         </ul>
-      </nav>
+      </nav> -->
 
       <div class="footer__col">
         <h3 class="footer__heading">Contact</h3>
@@ -96,6 +96,11 @@
 
     <div class="footer__bottom">
       <p>© {{ year }} Ganesh Builders. All Rights Reserved.</p>
+      <nav class="footer__legal" aria-label="Legal">
+        <a routerLink="/privacy-policy">Privacy Policy</a>
+        <span class="footer__legal-dot" aria-hidden="true">&middot;</span>
+        <a routerLink="/terms">Terms &amp; Conditions</a>
+      </nav>
       <p class="footer__made">Crafted with care in Chennai</p>
     </div>
   </div>

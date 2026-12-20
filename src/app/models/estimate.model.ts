@@ -305,7 +305,7 @@ export const PACKAGE_SPECS: Record<EstimatePackage['id'], PackageSpec> = {
 export const EXTRA_ITEMS: ExtraItem[] = [
   { id: 'compound', label: 'Compound Wall', unit: 'rft', rate: 2200, fixed: false, placeholder: 'Length in rft' },
   { id: 'sump', label: 'Underground Sump', unit: 'litre', rate: 32, fixed: false, placeholder: 'Capacity in litres' },
-  { id: 'septic', label: 'Septic Tank', unit: 'litre', rate: 28, fixed: false, placeholder: 'Capacity in litres' },
+  { id: 'septic', label: 'Conventional Septic Tank', unit: 'litre', rate: 28, fixed: false, placeholder: 'Capacity in litres' },
   { id: 'oht', label: 'Overhead Concrete Tank', unit: 'litre', rate: 34, fixed: false, placeholder: 'Capacity in litres' },
   { id: 'solar', label: 'Solar Rooftop (3 kW)', unit: '', rate: 145000, fixed: true, placeholder: '' },
   { id: 'gate', label: 'Main Gate (MS / Sliding)', unit: '', rate: 65000, fixed: true, placeholder: '' },

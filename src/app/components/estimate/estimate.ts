@@ -8,7 +8,6 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { SiteConfigService } from '../../services/site-config.service';
 import { NotificationService } from '../../services/notification.service';
@@ -55,7 +54,7 @@ const COM_ICONS = ['🏢', '🏬', '🏛️', '🏗️'];
 @Component({
   selector: 'app-estimate',
   standalone: true,
-  imports: [RouterLink, FormsModule],
+  imports: [RouterLink],
   templateUrl: './estimate.html',
   styleUrl: './estimate.scss',
 })
@@ -171,12 +170,39 @@ export class EstimateComponent implements OnInit {
 
   readonly displayedTotal = signal(0);
   readonly reportBusy = signal(false);
-  readonly showContactModal = signal(false);
-  readonly reportAction = signal<'download' | 'whatsapp'>('download');
-  readonly contactName = signal('');
+  readonly reportEmailed = signal(false);
   readonly contactPhone = signal('');
-  readonly contactError = signal('');
+  readonly contactEmail = signal('');
+  readonly quizAnswers = signal<Record<string, string>>({});
   readonly reportShield = signal(false);
+
+  readonly quizQuestions: ReadonlyArray<{ id: string; q: string; options: string[] }> = [
+    {
+      id: 'timeline',
+      q: 'When are you planning to start construction?',
+      options: ['Within 3 months', '3–6 months', '6–12 months', 'Just exploring'],
+    },
+    {
+      id: 'plot',
+      q: 'Do you already own the plot?',
+      options: ['Yes, I own it', 'Buying soon', 'Family property', 'Still deciding'],
+    },
+    {
+      id: 'priority',
+      q: 'What matters most to you in the build?',
+      options: ['Lowest cost', 'Faster delivery', 'Premium finishes', 'Vastu & design'],
+    },
+    {
+      id: 'funding',
+      q: 'How do you plan to fund the construction?',
+      options: ['Home loan', 'Self funded', 'Loan + savings', 'Need guidance'],
+    },
+    {
+      id: 'visit',
+      q: 'Would you like a free site visit from our team?',
+      options: ['Yes, this week', 'Yes, later', 'Maybe', 'No thanks'],
+    },
+  ];
 
   /* Animated (count-up) displays for step 1 */
   readonly plotDisp = signal(0);
@@ -197,16 +223,17 @@ export class EstimateComponent implements OnInit {
   );
 
   readonly progressPct = computed(() =>
-    this.step() === 5 ? 100 : ((this.step() - 1) / 4) * 100,
+    this.step() === 6 ? 100 : ((this.step() - 1) / 5) * 100,
   );
 
   readonly stepLabel = computed(
     () =>
       [
-        'Step 1 of 4 — Plot & Built-up Area',
-        'Step 2 of 4 — Number of Floors',
-        'Step 3 of 4 — Construction Package',
-        'Step 4 of 4 — Extra Requirements',
+        'Step 1 of 5 — Plot & Built-up Area',
+        'Step 2 of 5 — Number of Floors',
+        'Step 3 of 5 — Construction Package',
+        'Step 4 of 5 — Extra Requirements',
+        'Step 5 of 5 — Your Details & Preferences',
         'Your Estimate Is Ready',
       ][this.step() - 1],
   );
@@ -244,7 +271,13 @@ export class EstimateComponent implements OnInit {
 
   readonly chosenExtras = computed(() => {
     const state = this.extrasState();
-    return this.extrasList.filter((ex) => state[ex.id] !== undefined);
+    return this.extrasList.filter((ex) => {
+      const v = state[ex.id];
+      if (v === undefined) {
+        return false;
+      }
+      return ex.fixed ? true : (Number(v) || 0) > 0;
+    });
   });
 
   readonly donutGradient = computed(() => {
@@ -301,7 +334,7 @@ export class EstimateComponent implements OnInit {
 
   @HostListener('window:blur')
   onWindowBlur(): void {
-    if (this.step() === 5 && !this.showContactModal()) this.reportShield.set(true);
+    if (this.step() === 6) this.reportShield.set(true);
   }
 
   @HostListener('window:focus')
@@ -314,37 +347,27 @@ export class EstimateComponent implements OnInit {
     this.reportShield.set(document.hidden);
   }
 
-  /* ---------- customer name & phone popup ---------- */
+  /* ---------- step 5 : contact & preferences ---------- */
 
-  openContactModal(mode: 'download' | 'whatsapp'): void {
-    if (this.reportBusy()) return;
-    this.reportAction.set(mode);
-    this.contactName.set('');
-    this.contactPhone.set('');
-    this.contactError.set('');
-    this.showContactModal.set(true);
+  answerQuiz(id: string, option: string): void {
+    this.quizAnswers.update((answers) => {
+      const next = { ...answers };
+      if (next[id] === option) {
+        delete next[id];
+      } else {
+        next[id] = option;
+      }
+      return next;
+    });
   }
 
-  closeContactModal(): void {
-    if (this.reportBusy()) return;
-    this.showContactModal.set(false);
-  }
-
-  submitContact(): void {
-    const name = this.contactName().trim();
-    if (!name) {
-      this.contactError.set('Please enter your name.');
-      return;
-    }
+  private phoneDigits10(): string {
     const digits = this.contactPhone().replace(/\D/g, '');
-    const match = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits;
-    if (!/^[6-9]\d{9}$/.test(match)) {
-      this.contactError.set('Please enter a valid 10-digit mobile number.');
-      return;
-    }
-    this.contactError.set('');
-    this.showContactModal.set(false);
-    this.generateReport(this.reportAction() === 'whatsapp', { name, phone: match });
+    return digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits;
+  }
+
+  private emailValid(): boolean {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.contactEmail().trim());
   }
 
   /* ---------- formatting ---------- */
@@ -495,7 +518,9 @@ export class EstimateComponent implements OnInit {
       const next = { ...state };
       if (checked) {
         const ex = this.extrasList.find((e) => e.id === id);
-        if (ex?.fixed) next[id] = true;
+        if (ex) {
+          next[id] = ex.fixed ? true : '';
+        }
       } else {
         delete next[id];
       }
@@ -527,10 +552,21 @@ export class EstimateComponent implements OnInit {
       this.errorText.set('Please select a construction package to continue.');
       return;
     }
+    if (step === 5) {
+      if (!/^[6-9]\d{9}$/.test(this.phoneDigits10())) {
+        this.errorText.set('Please enter a valid 10-digit mobile number to get your report.');
+        return;
+      }
+      if (!this.emailValid()) {
+        this.errorText.set('Please enter a valid email address to get your report.');
+        return;
+      }
+    }
     this.errorText.set('');
-    if (step === 4) {
-      this.step.set(5);
+    if (step === 5) {
+      this.step.set(6);
       this.animateTotal();
+      this.sendReportEmail();
     } else {
       this.step.set(step + 1);
     }
@@ -549,6 +585,14 @@ export class EstimateComponent implements OnInit {
     this.dispRafId = 0;
     this.step.set(1);
     this.errorText.set('');
+    this.contactPhone.set('');
+    this.contactEmail.set('');
+    this.quizAnswers.set({});
+    this.reportEmailed.set(false);
+    this.reportBusy.set(false);
+    this.reportBlob = null;
+    this.reportFileName = '';
+    this.reportData = null;
     this.plotArea.set(null);
     this.builtUpArea.set(null);
     this.parkingArea.set(null);
@@ -619,41 +663,75 @@ export class EstimateComponent implements OnInit {
     };
   }
 
-  generateReport(sendToWa: boolean, contact: { name: string; phone: string }): void {
-    if (this.reportBusy()) {
+  private reportBlob: Blob | null = null;
+  private reportFileName = '';
+  private reportData: EstimatePdfData | null = null;
+
+  /** Called when the user moves from the details step into the final report step. */
+  private sendReportEmail(): void {
+    if (this.reportBusy() || this.reportEmailed()) {
       return;
     }
     this.reportBusy.set(true);
-    if (sendToWa) {
-      window.open(this.whatsappReportHref(), '_blank', 'noopener');
-    }
-    void this.buildAndEmail(contact);
+    void this.buildAndEmail();
   }
 
-  private async buildAndEmail(contact: { name: string; phone: string }): Promise<void> {
+  private async buildAndEmail(): Promise<void> {
     try {
-      const estimateId = this.reportId();
-      const pdfData = this.pdfData(estimateId);
-      const { buildEstimatePdf } = await import('./estimate.pdf');
-      const doc = buildEstimatePdf(pdfData);
-      const fileName = `GaneshBuilders-Estimate-${estimateId}.pdf`;
-      this.emailReport(doc.output('blob'), pdfData, fileName, contact);
+      await this.ensureReportBuilt();
+      this.emailReport();
     } catch {
       this.reportBusy.set(false);
       this.notifications.show('Could not generate the PDF. Please try again.', 'error');
     }
   }
 
-  private emailReport(
-    pdf: Blob,
-    data: EstimatePdfData,
-    fileName: string,
-    contact: { name: string; phone: string },
-  ): void {
+  private async ensureReportBuilt(): Promise<void> {
+    if (this.reportBlob) {
+      return;
+    }
+    const estimateId = this.reportId();
+    const pdfData = this.pdfData(estimateId);
+    const { buildEstimatePdf } = await import('./estimate.pdf');
+    const doc = buildEstimatePdf(pdfData);
+    this.reportBlob = doc.output('blob');
+    this.reportFileName = `GaneshBuilders-Estimate-${estimateId}.pdf`;
+    this.reportData = pdfData;
+  }
+
+  downloadReport(): void {
+    if (this.reportBusy()) {
+      return;
+    }
+    void (async () => {
+      try {
+        await this.ensureReportBuilt();
+      } catch {
+        this.notifications.show('Could not generate the PDF. Please try again.', 'error');
+        return;
+      }
+      const url = URL.createObjectURL(this.reportBlob!);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = this.reportFileName;
+      link.click();
+      URL.revokeObjectURL(url);
+    })();
+  }
+
+  shareOnWhatsapp(): void {
+    if (this.reportBusy()) {
+      return;
+    }
+    window.open(this.whatsappReportHref(), '_blank', 'noopener');
+  }
+
+  private emailReport(): void {
+    const data = this.reportData!;
     this.reportService
-      .sendToAdmins(pdf, {
-        customerName: contact.name,
-        customerPhone: contact.phone,
+      .sendToAdmins(this.reportBlob!, {
+        customerPhone: this.phoneDigits10(),
+        customerEmail: this.contactEmail().trim(),
         category: data.category,
         packageName: `${data.packageName} — ${data.packageTier}`,
         ratePerSqft: data.ratePerSqft,
@@ -665,21 +743,22 @@ export class EstimateComponent implements OnInit {
         extrasCost: data.extrasCost,
         totalCost: data.grandTotal,
         emiMonthly: data.emiMonthly,
-        fileName,
+        fileName: this.reportFileName,
       })
       .subscribe({
         next: (res) => {
           this.reportBusy.set(false);
+          this.reportEmailed.set(true);
           if (res?.success) {
-            this.notifications.show('Report emailed to our team. Ask for it on WhatsApp!', 'success', 6000);
+            this.notifications.show('Your report has been emailed to our team.', 'success', 6000);
           } else {
-            this.notifications.show(`PDF ready. ${res?.message ?? 'Email not sent.'}`, 'error', 6000);
+            this.notifications.show(res?.message ?? 'Your report could not be emailed.', 'error', 6000);
           }
         },
         error: () => {
           this.reportBusy.set(false);
           this.notifications.show(
-            'PDF ready. Could not email it — our team may be offline. Try again.',
+            'Could not email the report — our team may be offline. You can still download it.',
             'error',
             6000,
           );

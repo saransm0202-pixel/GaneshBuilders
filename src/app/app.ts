@@ -5,6 +5,7 @@ import { FooterComponent } from './components/footer/footer';
 import { NotificationComponent } from './components/notification/notification';
 import { PreloaderComponent } from './components/preloader/preloader';
 import { SiteConfigService } from './services/site-config.service';
+import { HeroVideoService } from './services/hero-video.service';
 
 @Component({
   selector: 'app-root',
@@ -15,19 +16,29 @@ import { SiteConfigService } from './services/site-config.service';
 })
 export class App implements OnInit {
   private readonly siteConfig = inject(SiteConfigService);
+  private readonly heroVideo = inject(HeroVideoService);
 
   readonly preloaderHidden = signal(false);
 
   private readonly startedAt = Date.now();
+  private readonly isHome = window.location.pathname === '/' || window.location.pathname === '';
   private revealed = false;
 
   constructor() {
+    if (this.isHome) {
+      this.heroVideo.start();
+    }
+
     effect(() => {
-      this.siteConfig.loaded();
-      this.reveal();
+      const configReady = this.siteConfig.loaded();
+      const videoReady = !this.isHome || this.heroVideo.ready();
+      if (configReady && videoReady) {
+        this.reveal();
+      }
     });
 
-    setTimeout(() => this.reveal(), 7000);
+    // Never trap the visitor behind the splash screen.
+    setTimeout(() => this.reveal(), 12000);
   }
 
   ngOnInit(): void {
@@ -46,5 +57,6 @@ export class App implements OnInit {
     }
     this.revealed = true;
     this.preloaderHidden.set(true);
+    this.heroVideo.allowPlayback();
   }
 }

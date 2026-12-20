@@ -3,16 +3,16 @@
     <video
       #film
       class="hero__film"
-      src="assets/videos/build-film.mp4"
-      poster="assets/videos/build-poster.png"
-      autoplay
+      [attr.src]="videoSrc()"
+      poster="assets/videos/build-poster-1080.jpg"
       muted
       playsinline
-      preload="auto"></video>
+      preload="auto"
+      disablepictureinpicture></video>
     @if (atEnd()) {
       <img
         class="hero__endframe"
-        src="assets/videos/build-poster.png"
+        src="assets/videos/build-poster-1080.jpg"
         alt="Completed dream home built by Ganesh Builders" />
     }
   </div>

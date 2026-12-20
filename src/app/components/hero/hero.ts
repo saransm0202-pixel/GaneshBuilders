@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import {
   AfterViewInit,
   Component,
+  effect,
   ElementRef,
   inject,
   NgZone,
@@ -11,6 +12,7 @@ import {
   viewChild,
   viewChildren,
 } from '@angular/core';
+import { HeroVideoService } from '../../services/hero-video.service';
 
 interface Chapter {
   /** start time inside the film (seconds) */
@@ -76,8 +78,10 @@ export class HeroComponent implements AfterViewInit, OnDestroy {
   readonly active = signal(this.chapters.length - 1);
   readonly atEnd = signal(false);
   private readonly router = inject(Router);
+  private readonly heroVideo = inject(HeroVideoService);
+  readonly videoSrc = this.heroVideo.src;
   private readonly canvas = viewChild.required<ElementRef<HTMLDivElement>>('canvas');
-  private readonly film = viewChild.required<ElementRef<HTMLVideoElement>>('film');
+  private readonly film = viewChild<ElementRef<HTMLVideoElement>>('film');
   private readonly fills = viewChildren<ElementRef<HTMLSpanElement>>('fill');
   private readonly host = inject(ElementRef<HTMLElement>);
   private readonly zone = inject(NgZone);
@@ -99,19 +103,46 @@ export class HeroComponent implements AfterViewInit, OnDestroy {
       this.active.set(this.chapters.length - 1);
       this.atEnd.set(true);
     }
+
+    // Begin preloading the film (no-op if the app already started it).
+    this.heroVideo.start();
+
+    // Hold the film until the preloader has finished buffering and revealing
+    // the site, so it plays straight through without a stutter on first load.
+    effect(() => {
+      if (!this.heroVideo.playbackOn() || this.reduceMotion || this.atEnd()) {
+        return;
+      }
+      const video = this.film()?.nativeElement;
+      if (video && !video.ended) {
+        this.playFilm(video);
+      }
+    });
   }
 
   ngAfterViewInit(): void {
-    const video = this.film().nativeElement;
+    const video = this.film()?.nativeElement;
+    if (!video) {
+      return;
+    }
 
-    this.zone.runOutsideAngular(() => {
-      if (this.reduceMotion) {
+    if (this.reduceMotion) {
+      if (video.src) {
         video.pause();
         video.currentTime = this.duration - 0.05;
-        return;
       }
+      return;
+    }
 
-      this.playFilm(video);
+    this.zone.runOutsideAngular(() => {
+      // Start as soon as frames are decodable and the app has revealed the site.
+      const onCanPlay = (): void => {
+        if (this.heroVideo.playbackOn() && video.paused && !video.ended) {
+          this.playFilm(video);
+        }
+      };
+      video.addEventListener('canplay', onCanPlay);
+      this.cleanups.push(() => video.removeEventListener('canplay', onCanPlay));
 
       // When the film finishes, hold on the handover poster frame.
       const onEnded = (): void => {
@@ -123,7 +154,7 @@ export class HeroComponent implements AfterViewInit, OnDestroy {
       // If the browser silently blocks autoplay, retry once on the first
       // interaction — without ever prompting the user.
       const retry = (): void => {
-        if (video.paused && !video.ended) {
+        if (video.paused && !video.ended && this.heroVideo.playbackOn()) {
           this.playFilm(video);
         }
       };
@@ -135,7 +166,7 @@ export class HeroComponent implements AfterViewInit, OnDestroy {
       const onVis = (): void => {
         if (document.hidden) {
           video.pause();
-        } else if (!video.ended) {
+        } else if (!video.ended && this.heroVideo.playbackOn()) {
           this.playFilm(video);
         }
       };
@@ -148,7 +179,7 @@ export class HeroComponent implements AfterViewInit, OnDestroy {
             const visible = entries.some((entry) => entry.isIntersecting);
             if (!visible || document.hidden) {
               video.pause();
-            } else if (!video.ended) {
+            } else if (!video.ended && this.heroVideo.playbackOn()) {
               this.playFilm(video);
             }
           },
@@ -171,7 +202,10 @@ export class HeroComponent implements AfterViewInit, OnDestroy {
   }
 
   goTo(index: number): void {
-    const video = this.film().nativeElement;
+    const video = this.film()?.nativeElement;
+    if (!video) {
+      return;
+    }
     const i = Math.max(0, Math.min(index, this.chapters.length - 1));
     if (this.atEnd()) {
       this.atEnd.set(false);
@@ -204,8 +238,8 @@ export class HeroComponent implements AfterViewInit, OnDestroy {
   private tick = (): void => {
     this.rafId = requestAnimationFrame(this.tick);
 
-    const video = this.film().nativeElement;
-    const ct = video.currentTime || 0;
+    const video = this.film()?.nativeElement;
+    const ct = video ? video.currentTime || 0 : 0;
 
     let chapter = 0;
     for (let i = 0; i < this.chapters.length; i++) {

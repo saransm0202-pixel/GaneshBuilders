@@ -157,7 +157,7 @@ export class LoginComponent {
     try {
       const client = google.accounts.oauth2.initTokenClient({
         client_id:
-          '432278272815-sskdjbbmmptpu43ifv7fmo0jb20prfu5.apps.googleusercontent.com',
+          '965083595516-hen1crfdkpb10g01nqiv13hrh4l4d5eh.apps.googleusercontent.com',
         scope: 'profile email',
         callback: (response: { access_token?: string }) => {
           if (response.access_token) {

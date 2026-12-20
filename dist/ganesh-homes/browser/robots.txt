@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /admin-panel
+Disallow: /users
+Disallow: /app-config
+Disallow: /package-management
+
+Sitemap: https://inferotechss-001-site1.jtempurl.com/sitemap.xml

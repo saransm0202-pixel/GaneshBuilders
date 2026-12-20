@@ -27,9 +27,9 @@ export class SiteDataService {
   ];
 
   readonly stats: Stat[] = [
-    { value: 10, suffix: '+', label: 'Years Experience' },
-    { value: 100, suffix: '+', label: 'Homes Built' },
-    { value: 50, suffix: '+', label: 'Ongoing Projects' },
+    { value: 30, suffix: '+', label: 'Years Experience' },
+    { value: 250, suffix: '+', label: 'Homes Built' },
+    { value: 10, suffix: '+', label: 'Ongoing Projects' },
     { value: 100, suffix: '%', label: 'Customer Focus' },
   ];
 

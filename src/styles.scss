@@ -70,6 +70,7 @@ html {
   -webkit-text-size-adjust: 100%;
   scrollbar-width: none;
   -ms-overflow-style: none;
+  overflow-x: clip;
 }
 
 html::-webkit-scrollbar,
@@ -277,7 +278,7 @@ h1, h2, h3, h4 {
 
 .section-title em {
   font-style: italic;
-  background: var(--brand-grad);
+  background: #1b0b00;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;

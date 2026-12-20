@@ -235,10 +235,6 @@ $txt3: rgba(255, 255, 255, 0.45);
     inset: 0;
     z-index: 1;
     pointer-events: none;
-    background:
-      radial-gradient(80% 42% at 50% -6%, rgba(255, 255, 255, 0.16), transparent 62%),
-      linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, 0.1) 45%, rgba(255, 255, 255, 0.02) 50%, transparent 56%),
-      linear-gradient(to top, rgba(255, 125, 0, 0.1), transparent 42%);
     mix-blend-mode: screen;
     background-size: 100% 100%, 300% 300%, 100% 100%;
     background-position: 0 0, 118% 0, 0 0;
@@ -1516,6 +1512,73 @@ $txt3: rgba(255, 255, 255, 0.45);
     font-weight: 700;
     color: #ffc9a0;
   }
+}
+
+/* step 5 : details & preferences */
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 14px;
+
+  @media (max-width: 640px) {
+    grid-template-columns: 1fr;
+  }
+
+  .fld {
+    margin-bottom: 14px;
+  }
+
+  b {
+    color: var(--orange-soft);
+  }
+}
+
+.quiz {
+  margin-top: 6px;
+  padding: 8px 18px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: var(--radius-md);
+  background: $glass;
+}
+
+.quiz__intro {
+  margin: 12px 0 2px;
+  font-size: 0.86rem;
+  color: rgba(255, 255, 255, 0.62);
+
+  em {
+    font-style: normal;
+    font-weight: 600;
+    color: var(--orange-soft);
+  }
+}
+
+.quiz__q {
+  padding: 12px 0 2px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+
+  &:first-of-type {
+    border-top: 0;
+  }
+}
+
+.quiz__label {
+  display: block;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #fff;
+}
+
+.report-note {
+  margin: 14px 0 0;
+  padding: 11px 16px;
+  font-size: 0.84rem;
+  text-align: center;
+  color: var(--orange-soft);
+  background: rgba(255, 125, 0, 0.09);
+  border: 1px solid rgba(255, 125, 0, 0.28);
+  border-radius: var(--radius-sm);
 }
 
 /* wizard nav */

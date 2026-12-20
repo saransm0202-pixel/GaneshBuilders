@@ -40,5 +40,15 @@ export const routes: Routes = [
         (m) => m.PackageManagementComponent,
       ),
   },
+  {
+    path: 'privacy-policy',
+    loadComponent: () =>
+      import('./components/privacy-policy/privacy-policy').then((m) => m.PrivacyPolicyComponent),
+  },
+  {
+    path: 'terms',
+    loadComponent: () =>
+      import('./components/terms/terms').then((m) => m.TermsComponent),
+  },
   { path: '**', redirectTo: '' },
 ];

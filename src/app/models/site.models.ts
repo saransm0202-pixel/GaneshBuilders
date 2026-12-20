@@ -9,6 +9,16 @@ export interface Stat {
   label: string;
 }
 
+export interface PackageSpecItem {
+  label: string;
+  value: string;
+}
+
+export interface PackageSpecSection {
+  heading: string;
+  items: PackageSpecItem[];
+}
+
 export interface ConstructionPackage {
   id: string;
   name: string;
@@ -19,6 +29,7 @@ export interface ConstructionPackage {
   cta: string;
   highlighted: boolean;
   icon: 'home' | 'spark' | 'crown' | 'search' | 'building' | 'store' | 'tower';
+  specs?: PackageSpecSection[];
 }
 
 export interface Project {

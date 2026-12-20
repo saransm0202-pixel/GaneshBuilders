@@ -1,10 +1,9 @@
 import {
-  AfterViewInit,
   Component,
   computed,
   ElementRef,
+  HostListener,
   inject,
-  OnDestroy,
   OnInit,
   signal,
   viewChild,
@@ -12,8 +11,8 @@ import {
 import { SiteDataService } from '../../services/site-data.service';
 import { PackageService } from '../../services/package.service';
 import { RevealDirective } from '../../directives/reveal.directive';
-import { ConstructionPackage } from '../../models/site.models';
-import { IPackage } from '../../models/package.model';
+import { ConstructionPackage, PackageSpecSection } from '../../models/site.models';
+import { IPackage, IPackageSpecType } from '../../models/package.model';
 import { Router } from '@angular/router';
 
 export type PackageCategory = 'residential' | 'commercial';
@@ -28,7 +27,7 @@ const COM_ICONS: ConstructionPackage['icon'][] = ['building', 'store', 'tower'];
   templateUrl: './packages.html',
   styleUrl: './packages.scss',
 })
-export class PackagesComponent implements OnInit, AfterViewInit, OnDestroy {
+export class PackagesComponent implements OnInit {
   private readonly data = inject(SiteDataService);
   private readonly packageService = inject(PackageService);
   private readonly router = inject(Router);
@@ -38,18 +37,105 @@ export class PackagesComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly loading = signal(true);
 
   readonly category = signal<PackageCategory>('residential');
+  readonly dragging = signal(false);
 
-  readonly bgImage = 'assets/images/packages/homepackagebg.jpg';
+  private readonly specTypes = signal<IPackageSpecType[]>([]);
+  readonly specModalPkg = signal<ConstructionPackage | null>(null);
+  readonly specTab = signal(0);
 
-  private readonly host: HTMLElement;
-  private readonly shot = viewChild<ElementRef<HTMLElement>>('shot');
-  private frame?: number;
+  private readonly track = viewChild<ElementRef<HTMLElement>>('track');
+  private readonly thumb = viewChild<ElementRef<HTMLElement>>('thumb');
+  private drag?: { pointerId: number; startX: number; startY: number };
+  private suppressClickUntil = 0;
 
-  constructor(elementRef: ElementRef<HTMLElement>) {
-    this.host = elementRef.nativeElement;
+  private readonly onTrackSuppressClick = (event: Event): void => {
+    if (performance.now() < this.suppressClickUntil) {
+      event.stopImmediatePropagation();
+      event.preventDefault();
+    }
+  };
+
+  onTrackPointerDown(event: PointerEvent): void {
+    this.drag = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+    };
+  }
+
+  onTrackPointerMove(event: PointerEvent): void {
+    const drag = this.drag;
+    const trackEl = this.track()?.nativeElement;
+    const thumbEl = this.thumb()?.nativeElement;
+    if (!drag || !trackEl || !thumbEl || event.pointerId !== drag.pointerId) {
+      return;
+    }
+    if (!this.dragging()) {
+      const moved = Math.hypot(
+        event.clientX - drag.startX,
+        event.clientY - drag.startY,
+      );
+      if (moved < 6) {
+        return;
+      }
+      trackEl.setPointerCapture(event.pointerId);
+      trackEl.addEventListener('click', this.onTrackSuppressClick, true);
+      this.dragging.set(true);
+    }
+
+    const rect = trackEl.getBoundingClientRect();
+    const thumbW = thumbEl.offsetWidth;
+    const padding = 5;
+    let x =
+      event.clientX - rect.left - thumbW / 2 - padding;
+    x = Math.max(0, Math.min(rect.width - thumbW - padding * 2, x));
+    thumbEl.style.transform = `translate3d(${x.toFixed(1)}px, 0, 0)`;
+
+    const mid = rect.left + rect.width / 2;
+    if (event.clientX < mid) {
+      if (this.category() !== 'residential') {
+        this.category.set('residential');
+      }
+    } else if (this.category() !== 'commercial') {
+      this.category.set('commercial');
+    }
+  }
+
+  onTrackPointerUp(event: PointerEvent): void {
+    const drag = this.drag;
+    const trackEl = this.track()?.nativeElement;
+    const thumbEl = this.thumb()?.nativeElement;
+    if (!drag || !trackEl || !thumbEl || event.pointerId !== drag.pointerId) {
+      return;
+    }
+    this.drag = undefined;
+    if (!this.dragging()) {
+      return;
+    }
+    const rect = trackEl.getBoundingClientRect();
+    this.category.set(
+      event.clientX < rect.left + rect.width / 2 ? 'residential' : 'commercial',
+    );
+    thumbEl.style.transform = '';
+    this.dragging.set(false);
+    this.suppressClickUntil = performance.now() + 80;
+    trackEl.removeEventListener('click', this.onTrackSuppressClick, true);
+    try {
+      trackEl.releasePointerCapture(event.pointerId);
+    } catch {
+      /* no-op */
+    }
   }
 
   ngOnInit(): void {
+    this.packageService.getPackageSpecTypes().subscribe({
+      next: (types) => this.specTypes.set(types),
+      error: () => this.specTypes.set([]),
+      complete: () => this.loadPackages(),
+    });
+  }
+
+  private loadPackages(): void {
     this.packageService.getPackages().subscribe({
       next: (rows) => {
         const active = rows.filter((p) => p.isActive);
@@ -86,47 +172,58 @@ export class PackagesComponent implements OnInit, AfterViewInit, OnDestroy {
           cta: 'Get Estimate',
           highlighted: rows.length > 1 && idx === 1,
           icon: icons[Math.min(idx, icons.length - 1)],
+          specs: this.toSpecSections(p),
         };
       });
   }
 
-  ngAfterViewInit(): void {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      return;
+  private toSpecSections(pkg: IPackage): PackageSpecSection[] {
+    const groups = new Map<number, PackageSpecSection>();
+    const specs = (pkg.specs ?? []).filter(
+      (s) => s.isActive && s.specLabel && s.specValue,
+    );
+    for (const s of specs) {
+      const key = s.specTypeId ?? 0;
+      if (!groups.has(key)) {
+        const type = this.specTypes().find(
+          (t) => t.packageSpecTypeId === s.specTypeId,
+        );
+        groups.set(key, { heading: type?.packageSpecType ?? 'General', items: [] });
+      }
+      groups.get(key)!.items.push({
+        label: s.specLabel.trim(),
+        value: s.specValue.trim(),
+      });
     }
-    window.addEventListener('scroll', this.onScroll, { passive: true });
-    window.addEventListener('resize', this.onScroll);
-    this.onScroll();
+    return [...groups.values()];
   }
 
-  ngOnDestroy(): void {
-    window.removeEventListener('scroll', this.onScroll);
-    window.removeEventListener('resize', this.onScroll);
-    if (this.frame !== undefined) {
-      cancelAnimationFrame(this.frame);
+  openSpecs(pkg: ConstructionPackage): void {
+    this.specTab.set(0);
+    this.specModalPkg.set(pkg);
+  }
+
+  closeSpecs(): void {
+    this.specModalPkg.set(null);
+  }
+
+  readonly activeSpecSection = computed<PackageSpecSection | null>(() => {
+    const pkg = this.specModalPkg();
+    if (!pkg?.specs?.length) {
+      return null;
+    }
+    const idx = Math.min(this.specTab(), pkg.specs.length - 1);
+    return pkg.specs[idx];
+  });
+
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    if (this.specModalPkg()) {
+      this.closeSpecs();
     }
   }
 
-  private readonly onScroll = (): void => {
-    if (this.frame !== undefined) {
-      return;
-    }
-    this.frame = requestAnimationFrame(() => {
-      this.frame = undefined;
-      const el = this.shot()?.nativeElement;
-      if (!el) {
-        return;
-      }
-      const rect = this.host.getBoundingClientRect();
-      if (rect.bottom < -200 || rect.top > window.innerHeight + 200) {
-        return;
-      }
-      const drift = (rect.top + rect.height / 2 - window.innerHeight / 2) * -0.16;
-      el.style.transform = `translate3d(0, ${drift.toFixed(1)}px, 0)`;
-    });
-  };
-
-  readonly activePackages = computed(() =>
+  readonly activePackages = computed<ConstructionPackage[]>(() =>
     this.category() === 'residential' ? this.residential() : this.commercial(),
   );
 

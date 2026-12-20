@@ -1,5 +1,5 @@
 import { Component, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { SiteDataService } from '../../services/site-data.service';
 import { SiteConfigService } from '../../services/site-config.service';
 
@@ -13,6 +13,7 @@ import { SiteConfigService } from '../../services/site-config.service';
 export class FooterComponent {
   private readonly data = inject(SiteDataService);
   private readonly config = inject(SiteConfigService);
+  private readonly router = inject(Router);
 
   readonly appLogo = this.config.logoResolved;
   readonly brandParts = this.config.brandParts;
@@ -33,13 +34,73 @@ export class FooterComponent {
 
   readonly year = new Date().getFullYear();
 
-  scrollTo(target: string): void {
+  async scrollTo(target: string): Promise<void> {
+    const onHome = this.router.url === '/' || this.router.url === '';
+    if (!onHome) {
+      await this.router.navigate(['/']);
+    }
+    if (!(await this.waitForElement(target))) {
+      return;
+    }
+    if (onHome) {
+      this.smoothTo(target);
+    } else {
+      this.settleTo(target);
+    }
+  }
+
+  private smoothTo(target: string, offset = 80): void {
     const el = document.getElementById(target);
     if (!el) {
       return;
     }
-    const top = el.getBoundingClientRect().top + window.scrollY - 80;
+    const top = el.getBoundingClientRect().top + window.scrollY - offset;
     window.scrollTo({ top, behavior: 'smooth' });
+  }
+
+  /**
+   * Cross-page landing: jump straight to the section, then re-align for a
+   * brief window so lazy-loaded images / late layout shifts don't leave the
+   * user short of (or past) the target.
+   */
+  private settleTo(target: string, offset = 80): void {
+    const started = performance.now();
+    let stable = 0;
+    const tick = (): void => {
+      const el = document.getElementById(target);
+      if (!el) {
+        return;
+      }
+      const delta = el.getBoundingClientRect().top - offset;
+      if (Math.abs(delta) > 1) {
+        window.scrollBy(0, delta);
+        stable = 0;
+      } else {
+        stable++;
+      }
+      if (stable < 3 && performance.now() - started < 1700) {
+        setTimeout(tick, 120);
+      }
+    };
+    tick();
+  }
+
+  private waitForElement(id: string, timeout = 2500): Promise<boolean> {
+    return new Promise((resolve) => {
+      const started = performance.now();
+      const check = (): void => {
+        if (document.getElementById(id)) {
+          resolve(true);
+          return;
+        }
+        if (performance.now() - started > timeout) {
+          resolve(false);
+          return;
+        }
+        setTimeout(check, 40);
+      };
+      check();
+    });
   }
 
   socialIcon(name: string): string {

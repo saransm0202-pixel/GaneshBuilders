@@ -1,5 +1,4 @@
 <section class="section packages" id="packages">
-  <img class="packages__bg" #shot [src]="bgImage" alt="" aria-hidden="true" loading="lazy" />
   <div class="container">
     <div class="section-head section-head--center" appReveal="up">
       <span class="section-label section-label--center">Our Packages</span>
@@ -12,11 +11,17 @@
     <div class="pkg-switch" appReveal="up">
       <div
         class="pkg-switch__track"
+        #track
         [class.pkg-switch__track--com]="category() === 'commercial'"
+        [class.is-drag]="dragging()"
         role="tablist"
         aria-label="Package category"
+        (pointerdown)="onTrackPointerDown($event)"
+        (pointermove)="onTrackPointerMove($event)"
+        (pointerup)="onTrackPointerUp($event)"
+        (pointercancel)="onTrackPointerUp($event)"
       >
-        <span class="pkg-switch__thumb" aria-hidden="true"></span>
+        <span class="pkg-switch__thumb" #thumb aria-hidden="true"></span>
 
         <button
           type="button"
@@ -141,6 +146,13 @@
             }
           </ul>
 
+          <button type="button" class="pkg__specs-btn" (click)="openSpecs(pkg)">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6"/><path d="M9 16h6"/>
+            </svg>
+            <span>View Specs</span>
+          </button>
+
           <button class="btn pkg__cta" [class.btn--primary]="pkg.highlighted" [class.btn--outline]="!pkg.highlighted" (click)="onCta(pkg)">
             {{ pkg.cta }}
             <svg class="arrow" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -153,3 +165,51 @@
     </div>
   </div>
 </section>
+
+@if (specModalPkg(); as pkg) {
+  <div class="specmodal" (click)="closeSpecs()" role="dialog" aria-modal="true" [attr.aria-label]="pkg.name + ' specifications'">
+    <div class="specmodal__panel" (click)="$event.stopPropagation()">
+      <button type="button" class="specmodal__x" (click)="closeSpecs()" aria-label="Close specifications">&#10005;</button>
+
+      <header class="specmodal__head">
+        <span class="specmodal__tier">{{ category() === 'residential' ? 'Residential Package' : 'Commercial Package' }}</span>
+        <h3 class="specmodal__title">{{ pkg.name }}</h3>
+        @if (pkg.tagline) {
+          <p class="specmodal__sub">{{ pkg.tagline }}</p>
+        }
+      </header>
+
+      @if (pkg.specs && pkg.specs.length > 0) {
+        <nav class="specmodal__tabs" role="tablist">
+          @for (grp of pkg.specs; track grp.heading; let i = $index) {
+            <button
+              type="button"
+              class="specmodal__tab"
+              [class.specmodal__tab--on]="specTab() === i"
+              role="tab"
+              [attr.aria-selected]="specTab() === i"
+              (click)="specTab.set(i)"
+            >
+              {{ grp.heading }}
+            </button>
+          }
+        </nav>
+      }
+
+      <div class="specmodal__body">
+        @if (activeSpecSection(); as section) {
+          <dl class="specmodal__list">
+            @for (item of section.items; track item.label) {
+              <div class="specln">
+                <dt>{{ item.label }}</dt>
+                <dd>{{ item.value }}</dd>
+              </div>
+            }
+          </dl>
+        } @else {
+          <p class="specmodal__empty">Spec details for this package will be added soon.</p>
+        }
+      </div>
+    </div>
+  </div>
+}

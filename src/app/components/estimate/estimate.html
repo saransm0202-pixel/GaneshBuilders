@@ -35,13 +35,13 @@
 
       <header class="calc__head">
         <ol class="dots">
-          @for (d of ['Plot', 'Floors', 'Package', 'Extras']; track d; let i = $index) {
+          @for (d of ['Plot', 'Floors', 'Package', 'Extras', 'Details']; track d; let i = $index) {
             <li class="dots__item" [class.on]="step() > i + 1" [class.now]="step() === i + 1">
               <span class="dots__circle">{{ step() > i + 1 ? '✓' : i + 1 }}</span>
               <span class="dots__label">{{ d }}</span>
             </li>
           }
-          <li class="dots__item" [class.on]="step() === 5" [class.now]="step() === 5">
+          <li class="dots__item" [class.on]="step() === 6" [class.now]="step() === 6">
             <span class="dots__circle">★</span>
             <span class="dots__label">Report</span>
           </li>
@@ -368,8 +368,65 @@
           </div>
         }
 
-        <!-- STEP 5 : REPORT -->
+        <!-- STEP 5 : DETAILS & PREFERENCES -->
         @if (step() === 5) {
+          <div class="step-head">
+            <span class="step-icon" aria-hidden="true">📝</span>
+            <div>
+              <h2>Almost There — Your Details</h2>
+              <p>We'll email your full report to our team and send you a copy. A few optional
+                questions help us prepare a sharper quote.</p>
+            </div>
+          </div>
+
+          <div class="detail-grid">
+            <label class="fld">
+              <span class="fld__name">Mobile number <b>*</b></span>
+              <input
+                type="tel"
+                inputmode="numeric"
+                autocomplete="tel"
+                maxlength="14"
+                placeholder="10-digit mobile number"
+                [value]="contactPhone()"
+                (input)="contactPhone.set($any($event.target).value)" />
+            </label>
+            <label class="fld">
+              <span class="fld__name">Email address <b>*</b></span>
+              <input
+                type="email"
+                autocomplete="email"
+                placeholder="you@example.com"
+                [value]="contactEmail()"
+                (input)="contactEmail.set($any($event.target).value)" />
+            </label>
+          </div>
+
+          <div class="quiz">
+            <p class="quiz__intro">
+              A few quick questions <em>(optional)</em> — tap to answer.
+            </p>
+            @for (q of quizQuestions; track q.id) {
+              <div class="quiz__q">
+                <span class="quiz__label">{{ q.q }}</span>
+                <div class="chips">
+                  @for (opt of q.options; track opt) {
+                    <button
+                      type="button"
+                      class="chip"
+                      [class.chip--on]="quizAnswers()[q.id] === opt"
+                      (click)="answerQuiz(q.id, opt)">
+                      {{ opt }}
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        }
+
+        <!-- STEP 6 : REPORT -->
+        @if (step() === 6) {
           <div
             class="report"
             (contextmenu)="$event.preventDefault()"
@@ -390,20 +447,26 @@
             <button
               type="button"
               class="btn-wa"
-              (click)="openContactModal('whatsapp')"
+              (click)="shareOnWhatsapp()"
               [disabled]="reportBusy()"
             >
               Share on WhatsApp
             </button>
-            <button
+            <!-- <button
               type="button"
               class="btn-dl"
-              (click)="openContactModal('download')"
+              (click)="downloadReport()"
               [disabled]="reportBusy()"
             >
-              {{ reportBusy() ? 'Preparing…' : 'Download Report' }}
-            </button>
+              Download Report
+            </button> -->
           </div>
+
+          <!-- @if (reportEmailed()) {
+            <p class="report-note">📨 Your report has been emailed to our team.</p>
+          } @else if (reportBusy()) {
+            <p class="report-note">Sending your report to our team…</p>
+          } -->
 
           <div class="total-card">
             <span class="total-card__label">Total Estimated Construction Cost — Chennai</span>
@@ -532,13 +595,13 @@
           <p class="error" role="alert">{{ errorText() }}</p>
         }
 
-        @if (step() < 5) {
+        @if (step() < 6) {
           <div class="wizard-nav">
             @if (step() > 1) {
               <button type="button" class="btn-ghosty" (click)="back()">← Back</button>
             }
             <button type="button" class="btn-next" (click)="next()">
-              {{ step() === 4 ? '⚡ Generate Full Report' : 'Next — ' + ['Choose Floors', 'Select Package', 'Add Extras'][step() - 1] + ' →' }}
+              {{ step() === 5 ? '⚡ Generate Full Report' : 'Next — ' + ['Choose Floors', 'Select Package', 'Add Extras', 'Your Details'][step() - 1] + ' →' }}
             </button>
           </div>
         }
@@ -546,51 +609,3 @@
     </div>
   </div>
 </section>
-
-@if (showContactModal()) {
-  <div class="cmback" (click)="closeContactModal()">
-    <form
-      class="cmm"
-      (submit)="submitContact()"
-      (click)="$event.stopPropagation()"
-      novalidate
-    >
-      <button type="button" class="cmm__x" (click)="closeContactModal()" aria-label="Close">✕</button>
-      <h3>{{ reportAction() === 'whatsapp' ? 'Share your report' : 'Send your report' }}</h3>
-      <p>Tell us who you are so we can email your report to our team.</p>
-      <label class="cmm__fld">
-        <span>Your name <b>*</b></span>
-        <input
-          type="text"
-          name="name"
-          autocomplete="name"
-          [ngModel]="contactName()"
-          (ngModelChange)="contactName.set($event)"
-          placeholder="e.g. Ramesh Kumar"
-        />
-      </label>
-      <label class="cmm__fld">
-        <span>Mobile number <b>*</b></span>
-        <input
-          type="tel"
-          name="phone"
-          autocomplete="tel"
-          inputmode="numeric"
-          [ngModel]="contactPhone()"
-          (ngModelChange)="contactPhone.set($event)"
-          placeholder="10-digit mobile number"
-          maxlength="14"
-        />
-      </label>
-      @if (contactError()) {
-        <p class="cmm__err" role="alert">{{ contactError() }}</p>
-      }
-      <div class="cmm__btns">
-        <button type="button" class="cmm__ghost" (click)="closeContactModal()">Cancel</button>
-        <button type="submit" class="cmm__primary">
-          {{ reportAction() === 'whatsapp' ? 'Share Report' : 'Download Report' }}
-        </button>
-      </div>
-    </form>
-  </div>
-}

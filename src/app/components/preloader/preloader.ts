@@ -1,5 +1,6 @@
-import { Component, Input, inject, signal } from '@angular/core';
+import { Component, Input, computed, inject, signal } from '@angular/core';
 import { SiteConfigService } from '../../services/site-config.service';
+import { HeroVideoService } from '../../services/hero-video.service';
 
 @Component({
   selector: 'app-preloader',
@@ -17,19 +18,24 @@ export class PreloaderComponent {
 
   readonly initial = 'GB';
   readonly tagline = 'Building Dreams · Creating Homes';
-  readonly pct = signal(0);
+
+  private readonly heroVideo = inject(HeroVideoService);
+  private readonly fallbackPct = signal(0);
+
+  /** Real film progress on the home page, otherwise a quick cosmetic count-up. */
+  readonly pct = computed(() =>
+    this.heroVideo.active() ? this.heroVideo.progress() : this.fallbackPct(),
+  );
+
+  readonly progressText = computed(() => this.pct().toString().padStart(3, '0'));
 
   private timer: ReturnType<typeof setInterval> | null = null;
-
-  get progressText(): string {
-    return this.pct().toString().padStart(3, '0');
-  }
 
   ngOnInit(): void {
     let v = 0;
     this.timer = setInterval(() => {
-      v = Math.min(100, v + Math.floor(Math.random() * 6) + 2);
-      this.pct.set(v);
+      v = Math.min(100, v + Math.floor(Math.random() * 8) + 4);
+      this.fallbackPct.set(v);
       if (v >= 100) {
         clearInterval(this.timer!);
         this.timer = null;
